@@ -44,6 +44,7 @@ namespace Aws.GameLift.Server
         private const int MaxDisconnectWaitRetries = 5;
         private const int DisconnectWaitStepMillis = 200;
         private const int ConnectSocketTimeoutMilliseconds = 2000;
+        private const int PreviousSocketCloseDelayMilliseconds = 5000;
         private const int WaitForConnectedMaxRetrySeconds = 310;
         private const int WaitForConnectedRetryDelaySeconds = 2;
         private const int MaxWaitForConnectedRetriesDefault = WaitForConnectedMaxRetrySeconds / WaitForConnectedRetryDelaySeconds;
@@ -92,13 +93,26 @@ namespace Aws.GameLift.Server
             this.authToken = authToken;
             this.sigV4QueryString = sigV4QueryString;
 
+            // Keep the current socket so that it is closed after the connect attempt, e.g. on RefreshConnection.
+            // The SDK no longer uses it, so it is closed also when the connect attempt fails.
+            // The close is delayed so that the socket still delivers messages that it received before the
+            // service sends traffic to the new socket.
+            WebSocket previousSocket;
             lock (socketLock)
             {
+                previousSocket = socket;
                 socket = null;
                 socketConnectCancellationSource = new CancellationTokenSource();
             }
 
-            return PerformConnectWithRetries();
+            try
+            {
+                return PerformConnectWithRetries();
+            }
+            finally
+            {
+                CloseSocketAfterDelayAsync(previousSocket, TimeSpan.FromMilliseconds(PreviousSocketCloseDelayMilliseconds));
+            }
         }
 
         public GenericOutcome Disconnect()
@@ -527,16 +541,9 @@ namespace Aws.GameLift.Server
                 // Wait for countdown latch to be resolved in OnClose() in order to know the connection error type
                 onCloseCountdownEvent.Wait();
 
-                try
+                if (newSocket.ReadyState != WebSocketState.Closed)
                 {
-                    if (newSocket.ReadyState != WebSocketState.Closed)
-                    {
-                        newSocket.CloseAsync(CloseStatusCode.Normal);
-                    }
-                }
-                catch (Exception e)
-                {
-                    Log.Warn("Failed to close new websocket after a connection failure, ignoring", e);
+                    CloseSocketAsync(newSocket);
                 }
 
                 return new GenericOutcome(new GameLiftError(connectionErrorType));
@@ -662,16 +669,41 @@ namespace Aws.GameLift.Server
             return retryPolicy.Execute(() => { return socketToClose.ReadyState == WebSocketState.Closed; });
         }
 
-        private static void CloseSocketAsync(WebSocket socketToClose)
+        /**
+         * Closes the socket on a thread pool thread. Does not use WebSocket.CloseAsync because it uses
+         * Delegate.BeginInvoke, which is not supported on .NET Core and .NET 5+.
+         */
+        internal static Task CloseSocketAsync(WebSocket socketToClose)
         {
-            try
+            if (socketToClose == null)
             {
-                socketToClose?.CloseAsync(CloseStatusCode.Normal);
+                return Task.CompletedTask;
             }
-            catch (Exception e)
+
+            return Task.Run(() =>
             {
-                Log.Warn("Failed to close old websocket after a connection refresh, ignoring", e);
+                try
+                {
+                    socketToClose.Close(CloseStatusCode.Normal);
+                }
+                catch (Exception e)
+                {
+                    Log.Warn($"Failed to close websocket {socketToClose.GetHashCode():X}, ignoring", e);
+                }
+            });
+        }
+
+        /**
+         * Closes the socket after the delay, without blocking the caller.
+         */
+        internal static Task CloseSocketAfterDelayAsync(WebSocket socketToClose, TimeSpan delay)
+        {
+            if (socketToClose == null)
+            {
+                return Task.CompletedTask;
             }
+
+            return Task.Delay(delay).ContinueWith(_ => CloseSocketAsync(socketToClose)).Unwrap();
         }
 
         // Helper method to link WebsocketSharp logger with the server SDK logger
