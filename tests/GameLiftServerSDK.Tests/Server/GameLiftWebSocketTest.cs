@@ -25,6 +25,7 @@ using System.Threading.Tasks;
 using Aws.GameLift.Server;
 using Aws.GameLift.Server.Model;
 using Moq;
+using Newtonsoft.Json;
 using NUnit.Framework;
 using Polly;
 using WebSocketSharp;
@@ -40,6 +41,7 @@ namespace Aws.GameLift.Tests.Server
             "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
         private static readonly TimeSpan DEFAULT_WAIT_TIME = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan DEFAULT_DELAY_TIME = TimeSpan.FromMilliseconds(500);
+        private static readonly TimeSpan PREVIOUS_SOCKET_CLOSE_WAIT_TIME = TimeSpan.FromSeconds(10);
         private static readonly ResponseMessage DEFAULT_SUCCESS_RESPONSE_MESSAGE = new ResponseMessage
         {
             StatusCode = (int)HttpStatusCode.OK,
@@ -387,6 +389,177 @@ namespace Aws.GameLift.Tests.Server
             VerifyServerResponseReceived(Times.Never());
         }
 
+        [Test]
+        public void GIVEN_webSocketIsConnected_WHEN_webSocketConnectAgain_THEN_previousSocketIsClosed()
+        {
+            using (var echoHttpServer = new EchoHttpServer())
+            {
+                using (var webSocket = new GameLiftWebSocket(mockServerState.Object))
+                {
+                    // GIVEN
+                    Assert.IsTrue(webSocket.Connect(echoHttpServer.WebSocketUrl).Success);
+                    AssertTimeoutWithRetries(AssertIsTrue, () => echoHttpServer.SessionCount == 1, "Server has one session");
+
+                    // WHEN
+                    for (var i = 0; i < 3; i++)
+                    {
+                        Assert.IsTrue(webSocket.Connect(echoHttpServer.WebSocketUrl).Success);
+                    }
+
+                    // THEN
+                    AssertTimeoutWithRetries(AssertIsTrue, () => echoHttpServer.SessionCount == 1, PREVIOUS_SOCKET_CLOSE_WAIT_TIME, "Previous sessions are closed");
+                    Assert.IsTrue(webSocket.IsConnected());
+                    Assert.IsTrue(SendMessageSuccess(webSocket));
+                }
+            }
+        }
+
+        [Test]
+        public void GIVEN_webSocketIsConnected_WHEN_refreshConnectionReceived_THEN_previousSocketIsClosedAndNewSocketIsUsed()
+        {
+            using (var echoHttpServer = new EchoHttpServer())
+            {
+                using (var webSocket = new GameLiftWebSocket(mockServerState.Object))
+                {
+                    // GIVEN - The handler reconnects on RefreshConnection, the same as ServerState
+                    var refreshed = new ManualResetEvent(false);
+                    mockServerState.Setup(state => state.OnRefreshConnection(IsAny<string>(), IsAny<string>()))
+                        .Callback<string, string>((endpoint, token) =>
+                        {
+                            webSocket.Connect(endpoint);
+                            refreshed.Set();
+                        });
+                    Assert.IsTrue(webSocket.Connect(echoHttpServer.WebSocketUrl).Success);
+                    var firstToken = echoHttpServer.getIdempotencyToken();
+
+                    // WHEN - The echo server sends the RefreshConnection message back on the current socket
+                    var refreshMessage = new RefreshConnectionMessage(echoHttpServer.WebSocketUrl, "newAuthToken")
+                    {
+                        Action = MessageActions.RefreshConnection,
+                        RequestId = null,
+                    };
+                    Assert.IsTrue(webSocket.SendMessage(refreshMessage).Success);
+
+                    // THEN
+                    Assert.IsTrue(refreshed.WaitOne(DEFAULT_WAIT_TIME), "OnRefreshConnection was called");
+                    AssertTimeoutWithRetries(AssertIsTrue, () => echoHttpServer.SessionCount == 1, PREVIOUS_SOCKET_CLOSE_WAIT_TIME, "Previous session is closed");
+                    Assert.AreNotEqual(firstToken, echoHttpServer.getIdempotencyToken());
+                    Assert.IsTrue(webSocket.IsConnected());
+                    Assert.IsTrue(SendMessageSuccess(webSocket));
+                    mockServerState.Verify(state => state.OnRefreshConnection(IsAny<string>(), IsAny<string>()), Times.Once());
+                }
+            }
+        }
+
+        [Test]
+        public void GIVEN_webSocketIsConnected_AND_newUrlUnavailable_WHEN_webSocketConnect_THEN_connectFailsAndPreviousSocketIsClosed()
+        {
+            using (var echoHttpServer = new EchoHttpServer())
+            {
+                using (var webSocket = new GameLiftWebSocket(mockServerState.Object, 0))
+                {
+                    // GIVEN
+                    Assert.IsTrue(webSocket.Connect(echoHttpServer.WebSocketUrl).Success);
+                    AssertTimeoutWithRetries(AssertIsTrue, () => echoHttpServer.SessionCount == 1, "Server has one session");
+                    string unavailableUrl;
+                    using (var otherServer = new EchoHttpServer())
+                    {
+                        unavailableUrl = otherServer.WebSocketUrl;
+                    }
+
+                    // WHEN
+                    var outcome = webSocket.Connect(unavailableUrl);
+
+                    // THEN
+                    Assert.IsFalse(outcome.Success);
+                    Assert.IsFalse(webSocket.IsConnected());
+                    AssertTimeoutWithRetries(AssertIsTrue, () => echoHttpServer.SessionCount == 0, PREVIOUS_SOCKET_CLOSE_WAIT_TIME, "Previous session is closed");
+                }
+            }
+        }
+
+        [Test]
+        public void GIVEN_messageQueuedOnPreviousSocket_WHEN_refreshConnectionReceived_THEN_queuedMessageIsDelivered()
+        {
+            using (var echoHttpServer = new EchoHttpServer())
+            {
+                using (var webSocket = new GameLiftWebSocket(mockServerState.Object))
+                {
+                    // GIVEN - The server sends one more message on the current socket after RefreshConnection.
+                    // The handler stays in OnRefreshConnection after the reconnect so that the message stays queued.
+                    echoHttpServer.MessageAfterRefreshConnection = JsonConvert.SerializeObject(DEFAULT_SUCCESS_RESPONSE_MESSAGE);
+                    var successResponseReceived = SetupServerOnSuccessResponseReceived();
+                    mockServerState.Setup(state => state.OnRefreshConnection(IsAny<string>(), IsAny<string>()))
+                        .Callback<string, string>((endpoint, token) =>
+                        {
+                            webSocket.Connect(endpoint);
+                            Thread.Sleep(DEFAULT_DELAY_TIME);
+                        });
+                    Assert.IsTrue(webSocket.Connect(echoHttpServer.WebSocketUrl).Success);
+
+                    // WHEN
+                    var refreshMessage = new RefreshConnectionMessage(echoHttpServer.WebSocketUrl, "newAuthToken")
+                    {
+                        Action = MessageActions.RefreshConnection,
+                        RequestId = null,
+                    };
+                    Assert.IsTrue(webSocket.SendMessage(refreshMessage).Success);
+
+                    // THEN
+                    Assert.IsTrue(successResponseReceived.WaitOne(DEFAULT_WAIT_TIME), "Queued message was delivered");
+                    VerifyServerResponseReceived(Times.Once());
+                    AssertTimeoutWithRetries(AssertIsTrue, () => echoHttpServer.SessionCount == 1, PREVIOUS_SOCKET_CLOSE_WAIT_TIME, "Previous session is closed");
+                }
+            }
+        }
+
+        [Test]
+        public void GIVEN_openSocket_WHEN_closeSocketAfterDelayAsync_THEN_socketIsClosedOnlyAfterDelay()
+        {
+            using (var echoHttpServer = new EchoHttpServer())
+            {
+                // GIVEN
+                var socket = new WebSocket(echoHttpServer.WebSocketUrl);
+                socket.Connect();
+                Assert.IsTrue(socket.IsAlive);
+
+                // WHEN
+                var closeTask = GameLiftWebSocket.CloseSocketAfterDelayAsync(socket, TimeSpan.FromSeconds(2));
+
+                // THEN
+                Thread.Sleep(DEFAULT_DELAY_TIME);
+                Assert.AreEqual(WebSocketState.Open, socket.ReadyState);
+                Assert.IsTrue(closeTask.Wait(DEFAULT_WAIT_TIME));
+                Assert.AreEqual(WebSocketState.Closed, socket.ReadyState);
+            }
+        }
+
+        [Test]
+        public void GIVEN_openSocket_WHEN_closeSocketAsync_THEN_socketIsClosed()
+        {
+            using (var echoHttpServer = new EchoHttpServer())
+            {
+                // GIVEN
+                var socket = new WebSocket(echoHttpServer.WebSocketUrl);
+                socket.Connect();
+                Assert.IsTrue(socket.IsAlive);
+                AssertTimeoutWithRetries(AssertIsTrue, () => echoHttpServer.SessionCount == 1, "Server has one session");
+
+                // WHEN
+                Assert.IsTrue(GameLiftWebSocket.CloseSocketAsync(socket).Wait(DEFAULT_WAIT_TIME));
+
+                // THEN
+                Assert.AreEqual(WebSocketState.Closed, socket.ReadyState);
+                AssertTimeoutWithRetries(AssertIsTrue, () => echoHttpServer.SessionCount == 0, "Server session is closed");
+            }
+        }
+
+        [Test]
+        public void GIVEN_nullSocket_WHEN_closeSocketAsync_THEN_NoOp()
+        {
+            Assert.IsTrue(GameLiftWebSocket.CloseSocketAsync(null).IsCompleted);
+        }
+
         private ManualResetEvent SetupServerOnSuccessResponseReceived()
         {
             // Set up a mock response handler and a message that sets an event when the message is received
@@ -655,6 +828,8 @@ namespace Aws.GameLift.Tests.Server
             private string idempotencyToken;
             public int Port { get; private set; }
             public string WebSocketUrl => $"ws://localhost:{Port}/Echo";
+            public int SessionCount => server.WebSocketServices["/Echo"].Sessions.Count;
+            public string MessageAfterRefreshConnection { get; set; }
 
             public EchoHttpServer()
             {
@@ -726,6 +901,10 @@ namespace Aws.GameLift.Tests.Server
                 protected override void OnMessage(MessageEventArgs e)
                 {
                     Send(e.Data);
+                    if (_parent.MessageAfterRefreshConnection != null && e.Data.Contains($"\"Action\":\"{MessageActions.RefreshConnection}\""))
+                    {
+                        Send(_parent.MessageAfterRefreshConnection);
+                    }
                 }
             }
         }
