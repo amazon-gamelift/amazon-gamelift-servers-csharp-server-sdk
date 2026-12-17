@@ -39,7 +39,7 @@ namespace Aws.GameLift.Server.Security
         /// <summary>
         /// Fetches container credentials from Container Credentials Provider.
         /// </summary>
-        /// <returns>The AWS Credentials for the container.</returns>
+        /// <returns>The Amazon Web Services Credentials for the container.</returns>
         public AwsCredentials FetchContainerCredentials()
         {
             var relativeUri = Environment.GetEnvironmentVariable(EnvironmentVariableContainerCredentialsRelativeUri);

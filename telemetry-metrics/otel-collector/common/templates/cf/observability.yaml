@@ -3,7 +3,7 @@
 
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
-  AWS CloudFormation template to create an Amazon Managed Prometheus workspace
+  Amazon Web Services CloudFormation template to create an Amazon Managed Prometheus workspace
   and an Amazon Managed Grafana workspace.
 
 Parameters:
@@ -21,10 +21,10 @@ Parameters:
     AllowedValues:
       - AWS_SSO
       - SAML
-    Description: 'Authentication providers for Managed Grafana (e.g., AWS_SSO, SAML). Defaults to AWS Identity Center.'
+    Description: 'Authentication providers for Managed Grafana (e.g., AWS_SSO, SAML). Defaults to Amazon Web Services Identity Center.'
 
 Conditions:
-  # Amazon Managed Prometheus and Amazon Managed Grafana are not available in the AWS China Regions.
+  # Amazon Managed Prometheus and Amazon Managed Grafana are not available in the Amazon Web Services China Regions.
   IsChina: !Equals [!Ref 'AWS::Partition', aws-cn]
   IsNotChina: !Not [!Condition IsChina]
 

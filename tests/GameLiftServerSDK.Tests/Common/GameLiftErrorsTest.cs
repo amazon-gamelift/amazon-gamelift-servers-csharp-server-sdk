@@ -29,7 +29,7 @@ namespace Aws.GameLift
             // Then
             Assert.AreEqual(GameLiftErrorType.SERVICE_CALL_FAILED, error.ErrorType);
             Assert.AreEqual("Service call failed.", error.ErrorName);
-            Assert.AreEqual("An AWS service call has failed. See the root cause error for more information.", error.ErrorMessage);
+            Assert.AreEqual("An Amazon Web Services service call has failed. See the root cause error for more information.", error.ErrorMessage);
         }
 
         [Test]

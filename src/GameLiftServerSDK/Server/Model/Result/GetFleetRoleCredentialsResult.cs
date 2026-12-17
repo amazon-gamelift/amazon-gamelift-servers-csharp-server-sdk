@@ -16,7 +16,7 @@ namespace Aws.GameLift.Server.Model
 {
     /// <summary>
     /// The service role credentials provided to Amazon GameLift Servers that allow the compute
-    /// access to other AWS services in your account.
+    /// access to other Amazon Web Services services in your account.
     /// </summary>
     public class GetFleetRoleCredentialsResult
     {

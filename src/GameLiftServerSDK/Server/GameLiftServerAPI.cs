@@ -375,7 +375,7 @@ namespace Aws.GameLift.Server
         }
 
         /// <summary>Sends a request to find new players for open slots in a game session created with FlexMatch.
-        /// See the AWS SDK action <a href="https://docs.aws.amazon.com/gamelift/latest/apireference/API_StartMatchBackfill.html">StartMatchBackfill()</a>.
+        /// See the Amazon Web Services SDK action <a href="https://docs.aws.amazon.com/gamelift/latest/apireference/API_StartMatchBackfill.html">StartMatchBackfill()</a>.
         /// With this action, match backfill requests can be
         /// initiated by a game server process that is hosting the game session. Learn more about the
         /// <a href="https://docs.aws.amazon.com/gamelift/latest/flexmatchguide/match-backfill.html">FlexMatch backfill
@@ -506,8 +506,8 @@ namespace Aws.GameLift.Server
 
         /// <summary>
         /// Retrieves the service role credentials you created to extend permissions to
-        /// your other AWS services to Amazon GameLift Servers. These credentials allow your game server to
-        /// use your AWS resources. For more information, see
+        /// your other Amazon Web Services services to Amazon GameLift Servers. These credentials allow your game server to
+        /// use your Amazon Web Services resources. For more information, see
         /// <a href="https://docs.aws.amazon.com/gamelift/latest/developerguide/setting-up-role.html">
         /// Setting up an IAM service role</a>.
         /// </summary>
@@ -517,9 +517,9 @@ namespace Aws.GameLift.Server
         /// <list type="bullet">
         /// <item>AssumedRoleUserArn - The Amazon Resource Name (ARN) of the user that the service role belongs to.</item>
         /// <item>AssumedRoleId - The ID of the user that the service role belongs to.</item>
-        /// <item>AccessKeyId - The access key ID used to authenticate and provide access to your AWS resources.</item>
+        /// <item>AccessKeyId - The access key ID used to authenticate and provide access to your Amazon Web Services resources.</item>
         /// <item>SecretAccessKey - The secret access key ID used for authentication.</item>
-        /// <item>SessionToken - A token used to identify the current active session interacting with your AWS resources.</item>
+        /// <item>SessionToken - A token used to identify the current active session interacting with your Amazon Web Services resources.</item>
         /// <item>Expiration - The amount of time until your session credentials expire.</item>
         /// </list>
         /// <paramref name="request">A <see cref="GetFleetRoleCredentialsRequest"/> object identifying the Amazon
