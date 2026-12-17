@@ -15,7 +15,7 @@ namespace Aws.GameLift
     public enum GameLiftErrorType
     {
         GAMESESSION_ID_NOT_SET,         // No game sessions are bound to this process.
-        SERVICE_CALL_FAILED,            // A call to an AWS service has failed.
+        SERVICE_CALL_FAILED,            // A call to an Amazon Web Services service has failed.
         BAD_REQUEST_EXCEPTION,          // Generic error when client creates a bad request. 
         UNAUTHORIZED_EXCEPTION,         // Client not authorized to access a required resource due to missing or invalid auth.
         FORBIDDEN_EXCEPTION,            // Client requesting to use resources/operations they aren't allow to access.
@@ -25,7 +25,7 @@ namespace Aws.GameLift
         INTERNAL_SERVICE_EXCEPTION,     // Generic error when Amazon GameLift Servers WebSocket fails to process a request.
         WEBSOCKET_CONNECT_FAILURE,                  // Failure to connect to the Amazon GameLift Servers WebSocket
         WEBSOCKET_CONNECT_FAILURE_FORBIDDEN,        // Amazon GameLift Servers WebSocket returns 403
-        WEBSOCKET_CONNECT_FAILURE_TIMEOUT,          // A call to an AWS service has timed out.
+        WEBSOCKET_CONNECT_FAILURE_TIMEOUT,          // A call to an Amazon Web Services service has timed out.
         TERMINATION_TIME_NOT_SET,
         VALIDATION_EXCEPTION,                       // Invalid input parameter.
         METRICS_CONFIGURATION_FAILED,               // Failed to configure or define metrics.
@@ -128,7 +128,7 @@ namespace Aws.GameLift
                 case GameLiftErrorType.GAMESESSION_ID_NOT_SET:
                     return "No game sessions are bound to this process.";
                 case GameLiftErrorType.SERVICE_CALL_FAILED:
-                    return "An AWS service call has failed. See the root cause error for more information.";
+                    return "An Amazon Web Services service call has failed. See the root cause error for more information.";
                 case GameLiftErrorType.BAD_REQUEST_EXCEPTION:
                     return "Bad request exception.";
                 case GameLiftErrorType.UNAUTHORIZED_EXCEPTION:

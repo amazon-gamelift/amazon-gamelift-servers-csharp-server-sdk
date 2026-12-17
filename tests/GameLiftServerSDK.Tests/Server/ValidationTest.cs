@@ -71,7 +71,7 @@ namespace Aws.GameLift.Tests.Server
             computeType = "";
             input.HostId = "test-host-id";
 
-            // When - AWS credentials given
+            // When - Amazon Web Services credentials given
             input.AwsRegion = "test-region";
             input.AccessKey = "test-access-key";
             input.SecretKey = "test-secret-key";

@@ -27,7 +27,7 @@ namespace Aws.GameLift.Tests.Server
 
             // Then
             Assert.IsTrue(outcome.Success);
-            Assert.AreEqual("5.5.3", outcome.Result);
+            Assert.AreEqual("5.5.4", outcome.Result);
         }
     }
 }
