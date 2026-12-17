@@ -16,30 +16,30 @@ using Newtonsoft.Json;
 namespace Aws.GameLift.Server.Security
 {
     /// <summary>
-    /// This class holds AWS Credentials.
+    /// This class holds Amazon Web Services Credentials.
     /// </summary>
     public class AwsCredentials
     {
         /// <summary>
-        /// Gets or sets the access key of the AWS Credentials.
+        /// Gets or sets the access key of the Amazon Web Services Credentials.
         /// </summary>
         [JsonProperty("AccessKeyId")]
         public string AccessKey { get; set; }
 
         /// <summary>
-        /// Gets or sets the secret key of the AWS Credentials.
+        /// Gets or sets the secret key of the Amazon Web Services Credentials.
         /// </summary>
         [JsonProperty("SecretAccessKey")]
         public string SecretKey { get; set; }
 
         /// <summary>
-        /// Gets or sets the session token of the AWS Credentials.
+        /// Gets or sets the session token of the Amazon Web Services Credentials.
         /// </summary>
         [JsonProperty("Token")]
         public string SessionToken { get; set; }
 
         /// <summary>
-        /// Gets or sets the expiration of the AWS Credentials.
+        /// Gets or sets the expiration of the Amazon Web Services Credentials.
         /// </summary>
         [JsonProperty("Expiration")]
         public DateTime Expiration { get; set; }

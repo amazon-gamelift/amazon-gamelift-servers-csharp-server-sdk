@@ -21,12 +21,12 @@ namespace Aws.GameLift.Server.Security
     public class SigV4Parameters
     {
         /// <summary>
-        /// Gets or sets the AWS Region.
+        /// Gets or sets the Amazon Web Services Region.
         /// </summary>
         public string AwsRegion { get; set; }
 
         /// <summary>
-        /// Gets or sets AWS Credentials.
+        /// Gets or sets Amazon Web Services Credentials.
         /// </summary>
         public AwsCredentials AwsCredentials { get; set; }
 
