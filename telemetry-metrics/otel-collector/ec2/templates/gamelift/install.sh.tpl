@@ -5,6 +5,18 @@
 
 set -eo pipefail
 
+# Amazon Managed Service for Prometheus is not available in AWS China Regions. Fail the install so the
+# problem surfaces during fleet creation rather than as a collector that cannot export metrics.
+# With an empty endpoint, the prometheusremotewrite exporter fails at collector startup, so the metrics
+# pipeline must use awsemf instead. Commented-out lines are ignored.
+TARGET_REGION="{{REGION_VAR}}"
+TARGET_AMP_ENDPOINT="{{AMP_REMOTE_WRITE_ENDPOINT_VAR}}"
+TARGET_METRICS_CONFIG="/local/game/conf/gl-otel-collector/gamelift-ec2.yaml"
+if [[ "$TARGET_REGION" == cn-* ]] && { [[ -n "${TARGET_AMP_ENDPOINT//[[:space:]]/}" ]] || grep -Eq '^[^#]*prometheusremotewrite' "$TARGET_METRICS_CONFIG"; }; then
+    echo "ERROR: Amazon Managed Service for Prometheus and Amazon Managed Grafana are not available in AWS China Regions (cn-north-1, cn-northwest-1). Use Amazon CloudWatch: set the metrics pipeline exporters to [awsemf] in gamelift-ec2.yaml and leave AMP_REMOTE_WRITE_ENDPOINT empty. See the 'AWS China Regions' section in METRICS.md." >&2
+    exit 1
+fi
+
 # If we're not root then sudo up.
 if [[ "$UID" != "0" ]]; then
     sudo $0 $@

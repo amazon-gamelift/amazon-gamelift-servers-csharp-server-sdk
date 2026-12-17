@@ -25,6 +25,7 @@
       - [Step 7.1 - Link Amazon Grafana Users](#step-71---link-amazon-grafana-users)
       - [Step 7.2 - Configure Amazon Grafana Data Sources](#step-72---configure-amazon-grafana-data-sources)
       - [Step 7.3 - Import Amazon Grafana Dashboards](#step-73---import-amazon-grafana-dashboards)
+   - [AWS China Regions](#aws-china-regions)
    - [What's Next](#whats-next)
 - [Appendix](#appendix)
    - [Metrics Initialization Configuration Reference](#metrics-initialization-configuration-reference)
@@ -211,7 +212,7 @@ Locate the `.env` file in either the [`otel-collector/container`](otel-collector
 Note that this file may be hidden by your operating system - use `ls -al` on Mac/Linux or enable hidden file viewing on Windows.
 
 Open the appropriate `.env` file and configure the following values with the information collected in Step 3:
-- `AWS_REGION`: Your target AWS region
+- `REGION`: Your target AWS region
 - `AMP_REMOTE_WRITE_ENDPOINT`: The Amazon Prometheus Remote Write URL
 
 > **Note:** For container deployments, the `.env` file also includes `AWS_PROFILE` and `AWS_SHARED_CREDENTIALS_FILE`. These specify the AWS profile name
@@ -469,6 +470,33 @@ You can import them into your Amazon Grafana workspace using the following steps
 
 Once the dashboard is imported and data sources are mapped, you can view real-time server metrics collected
 from your Amazon GameLift Servers fleet.
+
+## AWS China Regions
+
+Amazon Managed Service for Prometheus and Amazon Managed Grafana are not available in the AWS China Regions (`cn-north-1`
+and `cn-northwest-1`). In these Regions, send metrics to Amazon CloudWatch with the `awsemf` exporter. Follow the main workflow with these changes:
+
+1. Skip [Step 2.1](#step-21-enable-iam-identity-center). Deploy the `observability.yaml` CloudFormation template as described in [Step 2.2](#step-22-deploy-cloudformation-stack).
+   In the AWS China Regions, the stack creates only the fleet IAM role and the Amazon CloudWatch dashboards. It does not
+   create the Amazon Managed Service for Prometheus and Amazon Managed Grafana workspaces. Skip
+   [Step 3.1](#step-31-amazon-prometheus-remote-write-url), and get the fleet role ARN as described in [Step 3.2](#step-32-fleet-role-arn).
+2. In the `.env` file ([Step 4.1](#step-41-configure-environment-variables)), set `REGION` to `cn-north-1` or `cn-northwest-1`
+   and leave `AMP_REMOTE_WRITE_ENDPOINT` empty.
+3. Before you run the script in [Step 4.2](#step-42-generate-deployment-files), edit `gamelift-ec2.yaml` or `gamelift-container.yaml` in
+   `telemetry-metrics/otel-collector/common/conf/gl-otel-collector/`. In the `metrics` pipeline, replace `- prometheusremotewrite` with
+   `- awsemf`, as shown below. If the pipeline still lists `prometheusremotewrite`, the script stops with an error.
+
+    ```yaml
+          exporters:
+            - awsemf
+    ```
+
+4. In [Step 5](#step-5-build-and-package-your-game-server), use the fleet role from item 1. For managed EC2 fleets,
+   enable **Generate a shared credentials file**. For managed container fleets, the Amazon ECR registry host is
+   `<account-id>.dkr.ecr.<region>.amazonaws.com.cn`.
+5. Skip [Step 6](#step-6---create-an-aws-identity-center-user) and [Step 7](#step-7---configure-amazon-grafana).
+   View the metrics in Amazon CloudWatch, in the `GameLiftGameServers` namespace. The collector writes them to the
+   `/metrics/GameLiftGameServers` log group.
 
 ## What's Next
 After following the step-by-step workflow, you should be able to monitor your fleet with comprehensive metrics visibility.

@@ -167,6 +167,8 @@ We recommend using the Amazon GameLift Servers SDK for Unity. It is a lightweigh
 
 You can find the tarball and setup instructions in the [amazon-gamelift-plugin-unity repo](https://github.com/amazon-gamelift/amazon-gamelift-plugin-unity).
 
+> **AWS China Regions:** In the China Regions, only the `Amazon GameLift Servers SDK for Unity` is available. Download `GameLift-CSharp-ServerSDK-UnityPlugin-<version>.zip` from Amazon S3 at `https://gamelift-server-sdk-release.s3.cn-north-1.amazonaws.com.cn/unity/GameLift-CSharp-ServerSDK-UnityPlugin-<version>.zip` instead.
+
 ## Metrics
 
 This SDK enables the feature to collect and ship telemetry metrics from your game servers hosted on Amazon GameLift Servers to
